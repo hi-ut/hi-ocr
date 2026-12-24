@@ -21,7 +21,7 @@ HI-OCR は、手書きの日本史史料（古文書・古記録など）の画�
 
 [公開版を読み込む手順](DATASETS.md#hugging-face-のデータセットを使う) では全量をダウンロードせずに動作を確認できる。画像を再利用するときは、[データカード](https://huggingface.co/datasets/ybeach/hi-ocr-dataset) の利用条件に従い、出典と加工内容を明記する。
 
-データセットの引用は Yamada, Taizo (2026). *hi-ocr-dataset*. Hugging Face. [doi:10.57967/hf/12774](https://doi.org/10.57967/hf/12774) を用い、使用した版と構成を併記する。
+データセットの引用は [doi:10.57967/hf/12774](https://doi.org/10.57967/hf/12774) (Hugging Face)を用い、使用した版と構成を併記する。
 
 ## 処理の流れ
 
