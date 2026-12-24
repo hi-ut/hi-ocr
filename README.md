@@ -1,41 +1,213 @@
-# HI-OCR v1.0 公開準備版
+# HI-OCR
 
-手書き日本史料の縦書き行を読み、本文と校訂候補を別々に記録する推論ツール。パッケージ版 1.0.0rc2。自作コードは [Apache-2.0](LICENSE) で提供する。画像、翻刻、第三者のモデルと語彙にはそれぞれの利用条件が適用される。
+HI-OCR は、手書きの日本史料（古文書・古記録など）の画像から、縦書きの文字列を読み取るコマンドラインツールである。1ページの画像を行ごとに認識し、結果を JSON に書き出す。複数の OCR の読みを並べて比べ、本文とは別に校訂候補を示すこともできる。東京大学史料編纂所が開発している。
 
-## Hugging Face データから学習する
+現在の版は 1.0.0rc2（公開準備版）で、仕様は変わることがある。
 
-[データ仕様・学習・評価の手順](DATASETS.md) に従い、自前の語彙と小型の CNN-CTC モデルを生成できる。Sumi-OCR の重みを使う本番 E10 と学習系統が異なる。性能の同等性は検証していない。データセットの公開先は未確定。
+## できること・できないこと
 
-    python -m pip install ".[test,train]"
-    hi-ocr-data check ./sample40
-    hi-ocr-data train ./sample40 --out ./run01
-    python -m unittest discover -s tests -v
+| 内容 | 対応 |
+|---|---|
+| 切り出された縦書きの行を文字に起こす | できる。認識モデルは別途用意する |
+| 複数の OCR の読みを比べ、校訂候補を選ぶ | できる |
+| 自分のデータで小型の認識モデルを学習・評価する | できる。[DATASETS.md](DATASETS.md) を参照 |
+| ページ画像から行の位置と読む順番を見つける | できない。NDL古典籍OCR など外部のツールを使う |
 
-sample40 は別途用意する形式確認用のデータディレクトリ。配布ソースだけで実行できる合成データの学習試験は上記の最初と最後のコマンドで行う。
+**認識モデルは同梱していない。** インストールしただけでは史料画像を読めない。使えるモデルは「[2. 認識モデルを用意する](#2-認識モデルを用意する)」に示す。開発者が内部で使っているモデル（Sumi-OCR に追加学習したもの）、学習用の画像、目録データも含まない。
 
-## 推論だけを試す
+## 処理の流れ
 
-Python 3.13 の仮想環境で次を実行する。
+    原画像
+      │ hi-ocr prepare（縮小・白黒反転の補正）
+      ▼
+    page.jpg ──▶ NDL古典籍OCR など（外部）──▶ layout.json（行の位置・順番・読み）
+      │                                          │
+      └────────────────┬─────────────────────────┘
+                       │ hi-ocr read ＋ 認識モデル（model.onnx, vocab.json）
+                       ▼
+                  result.json（本文・校訂候補・各行の座標）
 
+## インストール
+
+Python 3.11 以上が必要である（動作確認は 3.13）。GPU は要らない。ソースコードを入手し、`pyproject.toml` のあるディレクトリで次を実行する。コマンド例は macOS / Linux のシェルを前提とする。
+
+    python -m venv .venv
+    source .venv/bin/activate
     python -m pip install ".[test]"
-    python -m unittest discover -s tests -v
     hi-ocr --help
 
-基本テストは合成画像、固定値を返す小型 ONNX、架空の語彙を一時生成する。train が未導入なら学習テストをスキップする。実データや外部モデルをダウンロードしない。認識精度を測る試験ではない。
+正しく入ったかどうかは、付属のテストで確かめられる。
 
-## 1ページの処理
+    python -m unittest discover -s tests -v
+
+テストはその場で作る合成画像と架空の文字表だけを使い、史料画像や外部のモデルをダウンロードしない。プログラムの動作を確かめるもので、認識精度は測らない。学習用ライブラリを入れていない場合、学習のテスト1件は skipped と表示されるが、問題ではない。
+
+## 1ページを読み取る
+
+### 1. 画像を整える
 
     scale=$(hi-ocr prepare original.tif page.jpg)
-    # page.jpg を外部の NDL 古典籍 OCR で処理して layout.json を用意する
+
+長辺が 3500 画素を超える画像を縮小し、マイクロフィルムのネガのような暗い画像は白黒を反転して、グレースケールの JPEG にする。標準出力に出る数値は縮小率で、手順4で使う。
+
+- 複数ページの TIFF は先頭の1枚だけを処理する。
+- 写真に記録された回転情報（EXIF）は反映しない。横倒しの写真は、先に正しい向きで保存し直しておく。
+
+### 2. 認識モデルを用意する
+
+必要なのは、同じ学習で作られた次の2ファイルである。
+
+- `model.onnx`: 認識モデル（ONNX 形式）
+- `vocab.json`: モデルの出力番号と文字との対応表
+
+入手方法は二つある。
+
+- **公開モデルを使う**: [Sumi-OCR のウェブ版モデル](https://huggingface.co/Kotomiya07/sumi-ocr-web)の `sumi.onnx` と `vocab.json` を、そのまま `model.onnx` と `vocab.json` として使える（[2026年12月時点の版](https://huggingface.co/Kotomiya07/sumi-ocr-web/tree/b3833871124d0f7894f91b44bcc4cfd9721352f6)で動作を確認）。重みと語彙の商用利用・再配布の可否は配布元が保証していないため、利用前に配布元の説明を確認する。
+- **自分で学習する**: [DATASETS.md](DATASETS.md) の手順で作る。小規模な比較用モデルであり、認識精度は未測定である。
+
+別々のモデルの `model.onnx` と `vocab.json` を組み合わせてはならない。エラーにならず、誤った文字が出力されることがある。
+
+### 3. 行の位置を求める
+
+`page.jpg`（原画像ではなく、手順1の出力）を国立国会図書館の OCR で処理し、結果を `layout.json` として用意する。
+
+**[NDL古典籍OCR ver.3](https://github.com/ndl-lab/ndlkotenocr_cli)（NVIDIA の GPU が必要）**: `-a` オプションを付けずに実行した結果の JSON を、そのまま `layout.json` として使える。
+
+**[NDL古典籍OCR-Lite](https://github.com/ndl-lab/ndlkotenocr-lite)（GPU 不要）**: 出力の形式が異なるため、次の Python スクリプトで変換する。`page.json` は Lite が出力した JSON である。
+
+```python
+import json
+
+with open("page.json", encoding="utf8") as f:
+    result = json.load(f)
+
+layout = []
+for block in result["contents"]:
+    rows = []
+    for line in block:
+        xs = [x for x, y in line["boundingBox"]]
+        ys = [y for x, y in line["boundingBox"]]
+        rows.append([min(xs), min(ys), max(xs), max(ys), line["text"]])
+    layout.append(rows)
+
+with open("layout.json", "w", encoding="utf8") as f:
+    json.dump(layout, f, ensure_ascii=False)
+```
+
+ほかのツールの結果や手作業で作る場合は、「[layout.json の形式](#layoutjson-の形式)」に従う。
+
+### 4. 読み取る
+
     hi-ocr read page.jpg layout.json model.onnx vocab.json result.json --scale "$scale"
 
-入力の先頭画像を読み、暗い画像を反転し、長辺を最大3500画素に縮小する。行領域と読み順は外部入力。layout.json は UTF-8 の三重配列で、各行の先頭5要素は処理済み画像における左、上、右、下、NDL の認識文字列。右と下は範囲外。負値や画像外の座標は拒否する。例は [[[10, 12, 50, 200, "天地"]]]。同じ画像から生成した結果を指定する。既存の出力先は上書きしない。
+`--scale` を省くと、画像を縮小していた場合に、結果の座標が原画像とずれる。出力先のファイルがすでにあるときは、上書きせずエラーで終わる。
 
-本文モデルは images（float32、NCHW、高さ96）、widths（int64）を入力とし、ids と lengths を返す ONNX。語彙は ID 順の JSON 配列で 0 を CTC blank とする。モデルの語彙は必ず照合する。縦行を左90度回転して推論する。CPU で動作する。
+## 結果の見方
 
-- --sumi FILE は同じ語彙の比較用モデルを追加する。
-- --honkoku-lines FILE は行順の文字列配列を受け取る。代わりに --trusted-honkoku-dir DIR と追加依存 .[honkoku] でローカルのモデルを実行できる。独自 Python コードを実行するため、出所と内容を検証したディレクトリのみを指定する。
-- --params FILE は honkoku の読みから年代・種別を推定する分類器の係数。--catalog FILE と --key KEY は任意の目録照合に使う。いずれも非同梱。
-- text は主モデルの本文、integrated は選択後の本文。lines の candidates、selected、reason、box は各方式の読み、採用方式、理由、原画像座標。0行は review_empty として確認対象にする。
+`result.json` の主な項目は次のとおりである。
 
-本番の E10 は Sumi-OCR から全層を追加学習したモデル。独立学習した方式とは扱わない。本番と同じ比較には全候補と対応する補助データが必要。推論用の Dockerfile は CPU 基本構成のみ。施設固有の常駐監視、学習環境、画像、目録、重み、語彙は含まない。[依存関係](THIRD_PARTY_NOTICES.md)も参照。
+| 項目 | 内容 |
+|---|---|
+| `text` | `model.onnx` が読んだ本文。1行ごとに改行で区切る |
+| `integrated` | 複数の OCR を比べて選んだ本文（校訂候補） |
+| `status` | 通常は `ok`。行が一つもないときは `review_empty` となり、目で見て確かめる必要がある |
+| `lines` | 行ごとの詳細（次の表） |
+
+`lines` の各要素:
+
+| 項目 | 内容 |
+|---|---|
+| `box` | 原画像での行の位置 `[左, 上, 右, 下]`（画素） |
+| `candidates` | 各 OCR の読み。`dev` は `model.onnx`、`ndl` は `layout.json` に書かれた読み、`sumi` と `honkoku` は後述の追加 OCR |
+| `selected` | `integrated` に採用した OCR の名前 |
+| `reason` | 採用した理由 |
+| `text` | 採用した読み |
+| `style` | 文字の続き具合を画像から大まかに分類した値。書体を厳密に判定したものではない |
+
+`integrated` では `model.onnx` の読みを優先し、ほかの OCR が二つ以上一致したときだけ置き換えを検討する。そのため、追加の OCR を指定しなければ `integrated` は `text` と同じになる。`reason` の「開発版」は `model.onnx` を指す。
+
+`integrated` は機械的な規則で選んだ候補であり、`text` より正しいとは限らない。翻刻として使う場合は、原画像と照らし合わせて確かめる。
+
+## 校訂候補に使う OCR を加える
+
+次のオプションはいずれも任意で、`hi-ocr read` に付ける。
+
+| オプション | 用途 |
+|---|---|
+| `--sumi FILE` | 比較用の認識モデル（ONNX）を加える。`vocab.json` は `model.onnx` と共用するため、同じ語彙のモデルに限る |
+| `--honkoku-lines FILE` | [honkoku-ocr](https://huggingface.co/yuta1984/honkoku-ocr) などで読んだ結果を加える。`layout.json` と同じ行数・順番の文字列を並べた JSON 配列を渡す |
+| `--trusted-honkoku-dir DIR` | ダウンロード済みの honkoku-ocr をその場で実行する。`--honkoku-lines` とは同時に使えない |
+| `--catalog FILE --key KEY` | 目録の情報（史料の種別、書写年代など）を、読みを選ぶ手がかりにする |
+| `--params FILE` | honkoku の読みから年代と種別を推定する。honkoku の指定が必要 |
+
+`--trusted-honkoku-dir` を使うには、先に `python -m pip install ".[honkoku]"` を実行する。このオプションは**指定したディレクトリにある Python コードを実行する**。入手元と内容を確認したディレクトリだけを指定すること。
+
+`--catalog` と `--params` に渡すデータは同梱していない。形式は次節に示す。
+
+## ファイル形式
+
+自分でモデルやデータを用意する人のための説明である。JSON はすべて UTF-8 で保存する。
+
+### layout.json の形式
+
+ブロック（行のまとまり）の配列で、各ブロックは行の配列、各行は `[左, 上, 右, 下, 読み]` である。1行だけの例:
+
+    [[[10, 12, 50, 200, "天地"]]]
+
+- 座標は `page.jpg` 上の画素を整数で書く。左上が原点で、右と下の値はその画素自体を含まない。
+- 負の値や画像からはみ出す座標があると、エラーで終わる。
+- 読みがない場合は空文字列 `""` にする。
+- 6番目以降の要素は無視する。
+
+### 認識モデルの形式
+
+| 名前 | 向き | 型と形 | 内容 |
+|---|---|---|---|
+| `images` | 入力 | float32 `[1, 1, 96, 幅]` | 行画像を左に90度回転して高さ96にしたもの。白が0、黒が1。幅は8の倍数 |
+| `widths` | 入力 | int64 `[1]` | 画像の幅 |
+| `ids` | 出力 | 整数 | 横方向の各位置で最も確からしい文字の番号 |
+| `lengths` | 出力 | 整数、要素は1個 | `ids` の有効な長さ |
+
+`vocab.json` は、番号順に文字を並べた JSON 配列である。0番は「文字なし」を表す CTC の空白記号（blank）に使う。`ids` で同じ番号が続く部分を一つにまとめ、0番を除いたものが読みになる。
+
+### 目録（--catalog）の形式
+
+`--key` に渡すパスをキーとする JSON オブジェクトである。完全に一致するキーがなければ、上の階層を順に探す。
+
+    {"文書A/巻1": [{"level": "巻", "id": 1, "forms": [], "genre": "古文書", "copy": "鎌倉時代", "style": "草書"}]}
+
+`level`、`id`、`forms` は必須である。読みの選択に使うのは次の3項目で、いずれも省略できる。
+
+- `genre`（種別）: `古文書`、`古記録`、`帳簿・一覧等`
+- `copy`（書写年代）: `平安`、`鎌倉`、`室町`、`江戸` などを含む文字列
+- `style`（書体）: `楷書`、`行書`、`草書`
+
+### 推定用の係数（--params）の形式
+
+    {"idf": {"候": 1.2}, "era": {"labels": [...], "b": [...], "w": [{"候": 0.3}, ...]}, "genre": {...}}
+
+`idf` は1文字または連続する2文字ごとの重み、`era`（年代）と `genre`（種別）は線形分類器の係数である。`labels`、切片 `b`、文字ごとの重み `w` を同じ順番に並べる。推定した種別は、目録に種別がないときだけ読みの選択に使う。推定した年代は、結果の `estimates` に記録するだけである。
+
+## Docker で使う
+
+推論用の Dockerfile を付属している。学習機能と honkoku-ocr の実行に必要なライブラリは含まない。
+
+    docker build -t hi-ocr .
+    docker run --rm hi-ocr --help
+
+## 現在の制約
+
+- 認識精度は公表していない。開発者が内部で使うモデルとは学習の方法が異なるため、このリポジトリで学習したモデルが同等の精度になるとは限らない。
+- 学習用データセットの公開先は未定である。
+
+## ライセンス
+
+自作のコードは [Apache License 2.0](LICENSE) で提供する。画像、翻刻、第三者のモデルや語彙には、それぞれの利用条件が適用される。詳しくは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照。
+
+## 用語
+
+- **翻刻**: くずし字などで書かれた史料を、現在の活字に置き換えること。また、その本文。
+- **校訂候補**: 複数の読みを比べて選んだ、本文を直すときの参考になる読み。
+- **古文書・古記録**: 古文書は手紙や命令書のように相手に宛てて書かれたもの、古記録は日記などの記録を指す。
+- **ONNX**: 機械学習モデルを、作成に使ったライブラリによらず実行するためのファイル形式。
+- **CTC**: 画像のどこにどの文字があるかを教えずに、行画像と文字列の組だけで学習する方法。
