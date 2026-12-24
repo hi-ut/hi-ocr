@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hi-ocr"
+version = "1.0.0rc2"
+description = "Japanese historical manuscript recognition with external ONNX line models"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "opencv-python-headless>=4.9", "onnxruntime>=1.18"]
+
+[project.optional-dependencies]
+train = ["datasets>=4,<6","pillow>=10","torch>=2.6,<3","onnx>=1.16"]
+test = ["onnx>=1.16"]
+honkoku = ["torch>=2.6", "transformers>=4.46,<5", "pillow", "torchvision"]
+
+[project.scripts]
+hi-ocr = "hi_ocr.__main__:main"
+hi-ocr-data = "hi_ocr.training:main"
+
+[tool.setuptools]
+packages = ["hi_ocr"]
