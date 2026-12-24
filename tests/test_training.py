@@ -62,6 +62,13 @@ class TestData(unittest.TestCase):
                         )
                     )
 
+    def test_existing_output(self):
+        with TemporaryDirectory() as temp:
+            with patch("hi_ocr.training.records") as read:
+                with self.assertRaises(FileExistsError):
+                    train(SimpleNamespace(out=Path(temp)))
+                read.assert_not_called()
+
     @unittest.skipUnless(
         find_spec("datasets") and find_spec("torch"), "requires train extras"
     )

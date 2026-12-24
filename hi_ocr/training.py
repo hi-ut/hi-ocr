@@ -54,6 +54,8 @@ def edit_distance(a, b):
 
 
 def train(args):
+    if args.out.exists():
+        raise FileExistsError(f"output already exists: {args.out}")
     import torch
     from torch import nn
 
