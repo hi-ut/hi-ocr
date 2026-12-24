@@ -4,7 +4,7 @@
 
 ここで作るモデルは、手順の確認や比較の基準に使う小規模なものである。学習済みモデルは読み込まず、最初から学習する。全データを使った学習の時間と認識精度は未測定である。
 
-データセットの公開先は未定のため、現時点では自分で用意したデータを使う。
+[公開データセット](https://huggingface.co/datasets/ybeach/hi-ocr-dataset) を使う場合は、準備を済ませてから [Hugging Face のデータセットを使う](#hugging-face-のデータセットを使う) に進む。自分でデータを作る場合は手順1から読む。
 
 ## 準備
 
@@ -143,12 +143,21 @@ GPU は使わず、CPU で学習する。主なオプションは次のとおり
 
 Hugging Face で公開されたデータセットも、ディレクトリの代わりにリポジトリ ID を渡して使える。再現できるよう、`--revision` に[データの版](https://huggingface.co/docs/datasets/loading)を示す40桁のコミット SHA を必ず指定する。ブランチ名やタグ名は使えない。
 
-    HF_DATASET="ユーザー名/データセット名"
-    HF_REVISION="40桁のコミットSHA"
+次の例は [初回公開版](https://huggingface.co/datasets/ybeach/hi-ocr-dataset/tree/188c208a4cbb1c0e1d3c6be6b71f2cc8c0108019) を使う。まず各構成の先頭1件を確認する。
+
+    HF_DATASET="ybeach/hi-ocr-dataset"
+    HF_REVISION="188c208a4cbb1c0e1d3c6be6b71f2cc8c0108019"
+    hi-ocr-data check "$HF_DATASET" --revision "$HF_REVISION" --limit 1
+
+4構成の件数がそれぞれ1になれば読み込みに成功している。全件の検査と、文字・行を各100件に限った試験学習は次のように実行する。
+
+
     hi-ocr-data check "$HF_DATASET" --revision "$HF_REVISION"
     hi-ocr-data train "$HF_DATASET" --revision "$HF_REVISION" --limit 100 --out run01
 
-動作を確認しているのは手元のディレクトリだけで、Hugging Face からの読み込みは未確認である。
+全量の検査では136本の tar（約25.4 GB）を読み込む。学習では語彙の作成と各 epoch でデータを読み直すため、全量を繰り返し使う場合は手元への保存を推奨する。公開版のファイル名は `character/train-00000.tar` などで、各構成のパスはデータカードで指定している。
+
+全561,745件が `train` に属する。文字認識用の `character` と `line` は合計537,420件である。同じ字形が両方に含まれる可能性があるため、画像のハッシュの違いだけで独立した評価データと判断しない。引用時には [引用例](https://huggingface.co/datasets/ybeach/hi-ocr-dataset#引用方法--citation) に加え、使用した構成名とコミット SHA を記録する。
 
 ## 補足: モデルの構造
 
