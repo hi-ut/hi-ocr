@@ -19,3 +19,5 @@
 !/.github/workflows/
 !/.github/workflows/test.yml
 !/DATASETS.md
+
+!/LICENSE

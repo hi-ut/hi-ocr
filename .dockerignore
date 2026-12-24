@@ -8,3 +8,5 @@ hi_ocr/*
 !hi_ocr/policy.py
 !hi_ocr/router.py
 !hi_ocr/training.py
+
+!LICENSE
