@@ -1,0 +1,12 @@
+*
+!pyproject.toml
+!hi_ocr
+hi_ocr/*
+!hi_ocr/__init__.py
+!hi_ocr/__main__.py
+!hi_ocr/reader.py
+!hi_ocr/policy.py
+!hi_ocr/router.py
+!hi_ocr/training.py
+
+!LICENSE
