@@ -88,7 +88,7 @@ Python 3.11 以上が必要である（動作確認は 3.13）。GPU は要ら�
 入手方法は二つある。
 
 - **公開モデルを使う**: [Sumi-OCR のウェブ版モデル](https://huggingface.co/Kotomiya07/sumi-ocr-web)の `sumi.onnx` と `vocab.json` を、そのまま `model.onnx` と `vocab.json` として使える（[2026年12月時点の版](https://huggingface.co/Kotomiya07/sumi-ocr-web/tree/b3833871124d0f7894f91b44bcc4cfd9721352f6)で動作を確認）。重みと語彙の商用利用・再配布の可否は配布元が保証していないため、利用前に配布元の説明を確認する。
-- **自分で学習する**: [DATASETS.md](DATASETS.md) の手順で作る。初回の比較実験では全行が空出力となった。[評価結果](DATASETS.md#初回学習と比較評価) を確認されたい。
+- **自分で学習する**: 小型モデルの学習手順と評価結果は [DATASETS.md](DATASETS.md) を参照。
 
 別々のモデルの `model.onnx` と `vocab.json` を組み合わせてはならない。エラーにならず、誤った文字が出力されることがある。
 
@@ -220,10 +220,9 @@ with open("layout.json", "w", encoding="utf8") as f:
     docker build -t hi-ocr .
     docker run --rm hi-ocr --help
 
-## 現在の制約
+## 公開データセットでの評価
 
-- [初回の CNN-CTC 実験（B265 とは別のモデル）](https://huggingface.co/ybeach/hi-ocr-cnn-ctc) は失敗を検証するための公開である。実用の翻刻には使用できない。132ページの共通行枠での文字誤り率は初回の CNN-CTC モデル100%、本番の HI-OCR v1.0 E10 認識器16.22%だった。本番モデルの重みは含まない。
-- 公開データセットには独立した評価用の分割がない。全文の認識精度を測るには、学習に使っていない史料画像と対応する翻刻を別途用意する。
+公開データセットには独立した評価用の分割がない。全文の認識精度を測るには、学習に使っていない史料画像と対応する翻刻を別途用意する。
 
 ## ライセンス
 
