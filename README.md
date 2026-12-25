@@ -1,27 +1,27 @@
 # HI-OCR
 
+[日本語](#日本語) | [English](#english)
+
+## 日本語
+
 HI-OCR は、手書きの日本史史料（古文書・古記録など）の画像から、縦書きの文字列を読み取るコマンドラインツールである。1ページの画像を行ごとに認識し、結果を JSON に書き出す。複数の OCR の読みを並べて比べ、本文とは別に校訂候補を示すこともできる。東京大学史料編纂所が開発している。
 
 このリポジトリの `hi-ocr` コマンドの版は 1.0.0rc2（公開準備版）で、仕様は変わることがある。
 
-## 日本中世史料の翻刻支援 / HI-OCR B265 Beta
+### 日本中世史料の翻刻支援（HI-OCR B265 β版）
 
 **[HI-OCR B265 β版を使う（Hugging Face）](https://huggingface.co/ybeach/hi-ocr-b265)**　日本中世の古文書・古記録を翻刻するには、縦書きの行を切り出し、B265 の読みを原画像と照合しながら校訂する方法を推奨する。B265 は独自の重みと語彙を使い、Sumi-OCR に依存しない。
 
 B265 は配布先の `hiocr265.py` で CPU 上で動く。下記の `hi-ocr read` は ONNX 用であり、B265 の重みや語彙は読み込めない。B265 を使う場合は、[日英のモデルカード](https://huggingface.co/ybeach/hi-ocr-b265) に従って別の仮想環境にダウンロードし、配布先のディレクトリで次のように実行する。
 
-For medieval Japanese manuscripts, use [HI-OCR B265 Beta](https://huggingface.co/ybeach/hi-ocr-b265) in a separate environment. Follow the model card to install it, then run the commands below in the downloaded directory. B265 runs on CPU with its own weights and vocabulary, independently of Sumi-OCR. Its files are incompatible with the ONNX-based `hi-ocr read` command in this repository.
-
-| 入力 / Input | 実行例 / Command |
+| 入力 | 実行例 |
 |---|---|
-| 切り出した縦書きの行を右から左へ（推奨） / Cropped columns, right to left (recommended) | `python hiocr265.py line right.png left.png` |
-| ページ全体（実験機能） / Full page (experimental) | `python hiocr265.py page --json page.jpg` |
+| 切り出した縦書きの行を右から左へ（推奨） | `python hiocr265.py line right.png left.png` |
+| ページ全体（実験機能） | `python hiocr265.py page --json page.jpg` |
 
 [東寺百合文書での評価](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/REPORT265.md)では、文字誤り率（CER）は6点64行の手動指定で **16.79%**、同じ6点のページ全体で **27.10%**、全14点のページ全体で **32.91%** だった。自動検出では行が丸ごと抜けることがある。未知の史料での精度は異なり得る。
 
-On six previously evaluated Tōji documents, character error rate was **16.79%** for 64 manually selected columns and **27.10%** for the same six full pages. Across all 14 full pages it was **32.91%**. Automatic detection can miss entire columns. Check the results against the originals, especially on unseen manuscripts.
-
-## このリポジトリの CLI でできること・できないこと
+### このリポジトリの CLI でできること・できないこと
 
 | 内容 | 対応 |
 |---|---|
@@ -32,7 +32,7 @@ On six previously evaluated Tōji documents, character error rate was **16.79%**
 
 **認識モデルは同梱していない。** インストールしただけでは史料画像を読めない。使えるモデルは「[2. 認識モデルを用意する](#2-認識モデルを用意する)」に示す。開発者が内部で使っているモデル（Sumi-OCR に追加学習したもの）、学習用の画像、目録データも含まない。
 
-## 公開学習データ
+### 公開学習データ
 
 [HI-OCR 日本史史料の文字・花押・印章・行画像](https://huggingface.co/datasets/ybeach/hi-ocr-dataset) を Hugging Face で公開している。全561,745件のうち、本ツールの文字認識の学習に使うのは、くずし字535,865件と縦書きの部分行1,555件である。花押23,859件と印章466件は分類用で、文字認識の学習には使わない。
 
@@ -40,7 +40,7 @@ On six previously evaluated Tōji documents, character error rate was **16.79%**
 
 データセットの引用は [doi:10.57967/hf/12774](https://doi.org/10.57967/hf/12774) (Hugging Face)を用い、使用した版と構成を併記する。
 
-## 処理の流れ
+### 処理の流れ
 
     原画像
       │ hi-ocr prepare（縮小・白黒反転の補正）
@@ -52,7 +52,7 @@ On six previously evaluated Tōji documents, character error rate was **16.79%**
                        ▼
                   result.json（本文・校訂候補・各行の座標）
 
-## インストール
+### インストール
 
 Python 3.11 以上が必要である（動作確認は 3.13）。GPU は要らない。ソースコードを入手し、`pyproject.toml` のあるディレクトリで次を実行する。コマンド例は macOS / Linux のシェルを前提とする。
 
@@ -67,9 +67,9 @@ Python 3.11 以上が必要である（動作確認は 3.13）。GPU は要ら�
 
 テストはその場で作る合成画像と架空の文字表だけを使い、史料画像や外部のモデルをダウンロードしない。プログラムの動作を確かめるもので、認識精度は測らない。学習用ライブラリを入れていない場合、学習のテスト1件は skipped と表示されるが、問題ではない。
 
-## 1ページを読み取る
+### 1ページを読み取る
 
-### 1. 画像を整える
+#### 1. 画像を整える
 
     scale=$(hi-ocr prepare original.tif page.jpg)
 
@@ -78,7 +78,7 @@ Python 3.11 以上が必要である（動作確認は 3.13）。GPU は要ら�
 - 複数ページの TIFF は先頭の1枚だけを処理する。
 - 写真に記録された回転情報（EXIF）は反映しない。横倒しの写真は、先に正しい向きで保存し直しておく。
 
-### 2. 認識モデルを用意する
+#### 2. 認識モデルを用意する
 
 `hi-ocr read` に必要なのは、同じ学習で作られた次の2ファイルである。
 
@@ -92,7 +92,7 @@ Python 3.11 以上が必要である（動作確認は 3.13）。GPU は要ら�
 
 別々のモデルの `model.onnx` と `vocab.json` を組み合わせてはならない。エラーにならず、誤った文字が出力されることがある。
 
-### 3. 行の位置を求める
+#### 3. 行の位置を求める
 
 `page.jpg`（原画像ではなく、手順1の出力）を国立国会図書館の OCR で処理し、結果を `layout.json` として用意する。
 
@@ -121,13 +121,13 @@ with open("layout.json", "w", encoding="utf8") as f:
 
 ほかのツールの結果や手作業で作る場合は、「[layout.json の形式](#layoutjson-の形式)」に従う。
 
-### 4. 読み取る
+#### 4. 読み取る
 
     hi-ocr read page.jpg layout.json model.onnx vocab.json result.json --scale "$scale"
 
 `--scale` を省くと、画像を縮小していた場合に、結果の座標が原画像とずれる。出力先のファイルがすでにあるときは、上書きせずエラーで終わる。
 
-## 結果の見方
+### 結果の見方
 
 `result.json` の主な項目は次のとおりである。
 
@@ -153,7 +153,7 @@ with open("layout.json", "w", encoding="utf8") as f:
 
 `integrated` は機械的な規則で選んだ候補であり、`text` より正しいとは限らない。翻刻として使う場合は、原画像と照らし合わせて確かめる。
 
-## 校訂候補に使う OCR を加える
+### 校訂候補に使う OCR を加える
 
 次のオプションはいずれも任意で、`hi-ocr read` に付ける。
 
@@ -169,11 +169,11 @@ with open("layout.json", "w", encoding="utf8") as f:
 
 `--catalog` と `--params` に渡すデータは同梱していない。形式は次節に示す。
 
-## ファイル形式
+### ファイル形式
 
 自分でモデルやデータを用意する人のための説明である。JSON はすべて UTF-8 で保存する。
 
-### layout.json の形式
+#### layout.json の形式
 
 ブロック（行のまとまり）の配列で、各ブロックは行の配列、各行は `[左, 上, 右, 下, 読み]` である。1行だけの例:
 
@@ -184,7 +184,7 @@ with open("layout.json", "w", encoding="utf8") as f:
 - 読みがない場合は空文字列 `""` にする。
 - 6番目以降の要素は無視する。
 
-### 認識モデルの形式
+#### 認識モデルの形式
 
 | 名前 | 向き | 型と形 | 内容 |
 |---|---|---|---|
@@ -195,7 +195,7 @@ with open("layout.json", "w", encoding="utf8") as f:
 
 `vocab.json` は、番号順に文字を並べた JSON 配列である。0番は「文字なし」を表す CTC の空白記号（blank）に使う。`ids` で同じ番号が続く部分を一つにまとめ、0番を除いたものが読みになる。
 
-### 目録（--catalog）の形式
+#### 目録（--catalog）の形式
 
 `--key` に渡すパスをキーとする JSON オブジェクトである。完全に一致するキーがなければ、上の階層を順に探す。
 
@@ -207,39 +207,289 @@ with open("layout.json", "w", encoding="utf8") as f:
 - `copy`（書写年代）: `平安`、`鎌倉`、`室町`、`江戸` などを含む文字列
 - `style`（書体）: `楷書`、`行書`、`草書`
 
-### 推定用の係数（--params）の形式
+#### 推定用の係数（--params）の形式
 
     {"idf": {"候": 1.2}, "era": {"labels": [...], "b": [...], "w": [{"候": 0.3}, ...]}, "genre": {...}}
 
 `idf` は1文字または連続する2文字ごとの重み、`era`（年代）と `genre`（種別）は線形分類器の係数である。`labels`、切片 `b`、文字ごとの重み `w` を同じ順番に並べる。推定した種別は、目録に種別がないときだけ読みの選択に使う。推定した年代は、結果の `estimates` に記録するだけである。
 
-## Docker で使う
+### Docker で使う
 
 推論用の Dockerfile を付属している。学習機能と honkoku-ocr の実行に必要なライブラリは含まない。
 
     docker build -t hi-ocr .
     docker run --rm hi-ocr --help
 
-## 公開データセットでの評価
+### 公開データセットでの評価
 
 公開データセットには独立した評価用の分割がない。全文の認識精度を測るには、学習に使っていない史料画像と対応する翻刻を別途用意する。
 
-## ライセンス
+### ライセンス
 
 このリポジトリの自作コードは [Apache License 2.0](LICENSE) で提供する。画像、翻刻、第三者のモデルや語彙には、それぞれの利用条件が適用される。詳しくは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照。
 
-[B265 の利用条件 / B265 licensing](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/RIGHTS.md)
+[B265 の利用条件](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/RIGHTS.md)
 
-| B265 の配布物 / B265 files | ライセンス / License |
+| B265 の配布物 | ライセンス |
 |---|---|
-| 重み・語彙・認識設定・モデル統計 / Weights, vocabulary, recognition settings and model statistics | CC BY-SA 4.0 |
-| 独自コード / Original code | Apache-2.0 |
-| 独自の文書・評価結果 / Original documentation and evaluation results | CC BY 4.0 |
+| 重み・語彙・認識設定・モデル統計 | CC BY-SA 4.0 |
+| 独自コード | Apache-2.0 |
+| 独自の文書・評価結果 | CC BY 4.0 |
 
-## 用語
+### 用語
 
 - **翻刻**: くずし字などで書かれた史料を、現在の活字に置き換えること。また、その本文。
 - **校訂候補**: 複数の読みを比べて選んだ、本文を直すときの参考になる読み。
 - **古文書・古記録**: 古文書は手紙や命令書のように相手に宛てて書かれたもの、古記録は日記などの記録を指す。
 - **ONNX**: 機械学習モデルを、作成に使ったライブラリによらず実行するためのファイル形式。
 - **CTC**: 画像のどこにどの文字があるかを教えずに、行画像と文字列の組だけで学習する方法。
+
+[日本語の冒頭へ](#日本語) · [English](#english)
+
+---
+
+## English
+
+[日本語](#日本語) · [Installation](#installation) · [Reading a page](#reading-a-page) · [File formats](#file-formats) · [Licensing](#licensing)
+
+HI-OCR is a command-line tool developed by the Historiographical Institute, the University of Tokyo. It reads vertical handwriting in images of Japanese historical sources, including documents and diaries. It processes each column on a page and saves the results as JSON. It can also compare readings from several OCR engines and suggest corrections alongside the primary transcription.
+
+This repository provides version 1.0.0rc2 of the `hi-ocr` command. The interface may change before the final release.
+
+### Transcribing medieval Japanese manuscripts with HI-OCR B265 Beta
+
+**[Get HI-OCR B265 Beta on Hugging Face](https://huggingface.co/ybeach/hi-ocr-b265).** For medieval documents and records, we recommend cropping each vertical column separately and checking the draft transcription against the original image. B265 uses its own weights and vocabulary and has no dependency on Sumi-OCR.
+
+B265 runs on a CPU using the included `hiocr265.py` script. The ONNX-based `hi-ocr read` command described below cannot load B265 weights or vocabulary. Follow the [bilingual model card](https://huggingface.co/ybeach/hi-ocr-b265) to install B265 in a separate virtual environment. Run these examples from the downloaded directory.
+
+| Input | Command |
+|---|---|
+| Cropped columns, right to left (recommended) | `python hiocr265.py line right.png left.png` |
+| Full page (experimental) | `python hiocr265.py page --json page.jpg` |
+
+In the [Tōji Hyakugō Monjo evaluation](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/REPORT265.md), the character error rate (CER) was **16.79%** for 64 manually selected columns from six documents, **27.10%** for the same six full pages and **32.91%** across all 14 full pages. Automatic detection can miss entire columns. Performance on unseen manuscripts may differ.
+
+### What the CLI in this repository can do
+
+| Task | Support |
+|---|---|
+| Transcribe cropped vertical columns | Yes, with a separately supplied recognition model |
+| Compare OCR readings and suggest corrections | Yes |
+| Train and evaluate a small recognition model on your own data | Yes. See [DATASETS.md](DATASETS.md) (in Japanese) |
+| Detect columns and determine their reading order on a page | Use an external tool such as NDL Koten OCR |
+
+**This repository includes no recognition model.** To read manuscript images after installation, follow [Step 2](#2-prepare-a-recognition-model). The distribution also excludes the developers’ internal model fine-tuned from Sumi-OCR, training images and catalog data.
+
+### Public training data
+
+The [HI-OCR dataset on Hugging Face](https://huggingface.co/datasets/ybeach/hi-ocr-dataset) contains 561,745 samples. The CLI uses 535,865 kuzushiji character images and 1,555 vertical column fragments for text recognition training. The remaining 23,859 stylized signatures (kaō) and 466 seals are for classification only.
+
+The [dataset loading instructions](DATASETS.md#hugging-face-のデータセットを使う) explain how to try the dataset without downloading it in full. When reusing images, follow the [dataset card](https://huggingface.co/datasets/ybeach/hi-ocr-dataset), credit the sources and describe your modifications.
+
+Cite the dataset using [doi:10.57967/hf/12774](https://doi.org/10.57967/hf/12774) (Hugging Face) and specify the revision and configuration you used.
+
+### Workflow
+
+    Original image
+      │ hi-ocr prepare (resize and correct inverted tones)
+      ▼
+    page.jpg ──▶ External OCR (e.g. NDL Koten OCR) ──▶ layout.json
+      │                                                 │ positions, order, readings
+      └────────────────────┬────────────────────────────┘
+                           │ hi-ocr read + model.onnx + vocab.json
+                           ▼
+                      result.json (transcription, suggestions, coordinates)
+
+### Installation
+
+The CLI requires Python 3.11 or later and has been tested with Python 3.13. It runs without a GPU. Download the source code and run the following commands in the directory containing `pyproject.toml`. The examples assume a macOS or Linux shell.
+
+    python -m venv .venv
+    source .venv/bin/activate
+    python -m pip install ".[test]"
+    hi-ocr --help
+
+Run the bundled tests to check the installation.
+
+    python -m unittest discover -s tests -v
+
+The tests generate synthetic images and mock vocabularies locally. They do not download historical images or external models. They check program behavior without measuring recognition accuracy. If the training dependencies are missing, one training test will be marked `skipped`. This is expected.
+
+### Reading a page
+
+#### 1. Prepare the image
+
+    scale=$(hi-ocr prepare original.tif page.jpg)
+
+This command scales down images whose longer side exceeds 3,500 pixels, inverts dark images such as microfilm negatives and saves a grayscale JPEG. The number printed to standard output is the scale factor used in Step 4.
+
+- For a multipage TIFF, only the first page is processed.
+- The command ignores EXIF orientation. Rotate sideways photographs and save them upright before processing.
+
+#### 2. Prepare a recognition model
+
+`hi-ocr read` requires two files from the same training run.
+
+- `model.onnx` contains the recognition model in ONNX format.
+- `vocab.json` maps the model’s output IDs to characters.
+
+There are two ways to obtain these files.
+
+- **Use a public model.** Download `sumi.onnx` and `vocab.json` from the [Sumi-OCR web model](https://huggingface.co/Kotomiya07/sumi-ocr-web). Rename `sumi.onnx` to `model.onnx` and keep `vocab.json` unchanged. We tested [this December 2026 revision](https://huggingface.co/Kotomiya07/sumi-ocr-web/tree/b3833871124d0f7894f91b44bcc4cfd9721352f6). The distributor does not guarantee permission for commercial use or redistribution of the weights and vocabulary. Review the distributor’s terms before use.
+- **Train your own model.** See [DATASETS.md](DATASETS.md) for training instructions and evaluation results for a small model.
+
+Never mix `model.onnx` and `vocab.json` from different models. A mismatch can silently produce incorrect characters.
+
+#### 3. Locate the columns
+
+Run the National Diet Library’s OCR on `page.jpg` from Step 1. Use this processed image throughout the layout step. Save the layout as `layout.json`.
+
+**[NDL Koten OCR v3](https://github.com/ndl-lab/ndlkotenocr_cli)** requires an NVIDIA GPU. Run it without `-a` and use its JSON output directly as `layout.json`.
+
+**[NDL Koten OCR Lite](https://github.com/ndl-lab/ndlkotenocr-lite)** runs without a GPU. Its JSON format differs. Convert the Lite output, `page.json`, with this Python script.
+
+```python
+import json
+
+with open("page.json", encoding="utf8") as f:
+    result = json.load(f)
+
+layout = []
+for block in result["contents"]:
+    rows = []
+    for line in block:
+        xs = [x for x, y in line["boundingBox"]]
+        ys = [y for x, y in line["boundingBox"]]
+        rows.append([min(xs), min(ys), max(xs), max(ys), line["text"]])
+    layout.append(rows)
+
+with open("layout.json", "w", encoding="utf8") as f:
+    json.dump(layout, f, ensure_ascii=False)
+```
+
+For layouts made by hand or with another tool, follow the [layout.json format](#layoutjson-format).
+
+#### 4. Run recognition
+
+    hi-ocr read page.jpg layout.json model.onnx vocab.json result.json --scale "$scale"
+
+If Step 1 resized the image, omitting `--scale` will misalign the output coordinates with the original image. If the output file already exists, the command stops with an error to prevent overwriting it.
+
+### Understanding the results
+
+The main fields in `result.json` are listed below.
+
+| Field | Meaning |
+|---|---|
+| `text` | Primary transcription from `model.onnx`, with a newline between columns |
+| `integrated` | Suggested transcription assembled by comparing OCR readings |
+| `status` | Normally `ok`. If no columns are present, `review_empty` indicates that manual review is required |
+| `lines` | Details for each column, described below |
+
+Each entry in `lines` contains the following fields.
+
+| Field | Meaning |
+|---|---|
+| `box` | Column position in the original image, in pixels, as `[left, top, right, bottom]` |
+| `candidates` | Readings from each engine. `dev` comes from `model.onnx`, `ndl` from `layout.json`, and `sumi` and `honkoku` from the optional engines below |
+| `selected` | Name of the engine selected for `integrated` |
+| `reason` | Reason for the selection |
+| `text` | Selected reading for this column |
+| `style` | Rough visual estimate of how connected the characters are. It does not identify the script style precisely |
+
+For `integrated`, the CLI favors `model.onnx` and considers a replacement only when at least two other engines agree. Without additional engines, `integrated` matches the top-level `text`. The Japanese label `開発版` in `reason` refers to `model.onnx`.
+
+The selection rules can introduce errors. Check `integrated` against the original image before using it as a transcription.
+
+### Adding OCR readings for comparison
+
+All of the following options are optional arguments to `hi-ocr read`.
+
+| Option | Purpose |
+|---|---|
+| `--sumi FILE` | Add a second ONNX model. It shares `vocab.json` with `model.onnx`, so the vocabularies must match |
+| `--honkoku-lines FILE` | Supply readings from [honkoku-ocr](https://huggingface.co/yuta1984/honkoku-ocr) or another engine as a JSON array of strings, one per column in the same order as `layout.json` |
+| `--trusted-honkoku-dir DIR` | Run a local copy of honkoku-ocr. Cannot be combined with `--honkoku-lines` |
+| `--catalog FILE --key KEY` | Use catalog metadata, such as document type and copying period, to help select readings |
+| `--params FILE` | Estimate the period and document type from honkoku readings. Requires a honkoku input option |
+
+Before using `--trusted-honkoku-dir`, run `python -m pip install ".[honkoku]"`. **This option executes Python code in the specified directory.** Only use a directory whose source and contents you have verified.
+
+Supply your own files for `--catalog` and `--params` using the formats below.
+
+### File formats
+
+Use these specifications when preparing your own data or model. Save all JSON files in UTF-8.
+
+#### layout.json format
+
+The outer array contains blocks. Each block is an array of columns, and each column is `[left, top, right, bottom, reading]`. Here is a single-column example.
+
+    [[[10, 12, 50, 200, "天地"]]]
+
+- Use integer pixel coordinates on `page.jpg`, with the origin at the upper left. The right and bottom bounds are exclusive.
+- Negative or out-of-bounds coordinates cause an error.
+- Use an empty string `""` if no reading is available.
+- The CLI ignores the sixth and subsequent elements of each column entry.
+
+#### Recognition model format
+
+| Name | Direction | Type and shape | Meaning |
+|---|---|---|---|
+| `images` | Input | float32 `[1, 1, 96, width]` | Column image rotated 90° counterclockwise and resized to a height of 96 pixels. White is 0 and black is 1. Width must be a multiple of 8 |
+| `widths` | Input | int64 `[1]` | Image width |
+| `ids` | Output | Integers | Most likely character ID at each horizontal position |
+| `lengths` | Output | One integer | Valid length of `ids` |
+
+`vocab.json` is a JSON array of characters in ID order. ID 0 is the CTC blank. To decode the reading, collapse consecutive repetitions of each ID in `ids`, then remove all zeros.
+
+#### Catalog format for `--catalog`
+
+The catalog is a JSON object keyed by the path passed to `--key`. If there is no exact match, the CLI searches successive parent paths.
+
+    {"文書A/巻1": [{"level": "巻", "id": 1, "forms": [], "genre": "古文書", "copy": "鎌倉時代", "style": "草書"}]}
+
+`level`, `id` and `forms` are required. The following three optional fields influence reading selection. Keep the Japanese values in the input.
+
+- `genre` (document type) accepts `古文書` (documents), `古記録` (historical records) or `帳簿・一覧等` (registers, lists and similar materials).
+- `copy` (copying period) is a string containing a period name such as `平安` (Heian), `鎌倉` (Kamakura), `室町` (Muromachi) or `江戸` (Edo).
+- `style` (script) accepts `楷書` (regular), `行書` (semi-cursive) or `草書` (cursive).
+
+#### Classifier parameters for `--params`
+
+    {"idf": {"候": 1.2}, "era": {"labels": [...], "b": [...], "w": [{"候": 0.3}, ...]}, "genre": {...}}
+
+The ellipses stand for omitted entries. `idf` assigns weights to individual characters and adjacent character pairs. `era` (period) and `genre` (document type) contain linear classifier parameters. Keep the class order consistent across `labels`, intercepts `b` and per-character weights `w`. The estimated document type affects reading selection only if the catalog provides no type. The estimated period is recorded only in `estimates`.
+
+### Running with Docker
+
+The supplied Dockerfile builds an inference image. It excludes the dependencies for training and running honkoku-ocr.
+
+    docker build -t hi-ocr .
+    docker run --rm hi-ocr --help
+
+### Evaluation with the public dataset
+
+The public dataset has no independent evaluation split. To measure full-text recognition accuracy, prepare images of manuscripts excluded from training and their corresponding transcriptions.
+
+### Licensing
+
+The original code in this repository is available under the [Apache License 2.0](LICENSE). Images, transcriptions, third-party models and vocabularies retain their respective terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+[Licensing terms for B265](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/RIGHTS.md)
+
+| B265 files | License |
+|---|---|
+| Weights, vocabulary, recognition settings and model statistics | CC BY-SA 4.0 |
+| Original code | Apache-2.0 |
+| Original documentation and evaluation results | CC BY 4.0 |
+
+### Glossary
+
+- **Transcription (翻刻)** means rendering historical handwriting such as kuzushiji in modern printed characters. It also refers to the resulting text.
+- **Suggested correction (校訂候補)** is a reading selected by comparing multiple outputs to help a reviewer edit the transcription.
+- **Historical documents and records (古文書・古記録)** include documents addressed to a recipient, such as letters and orders (古文書), and records such as diaries (古記録).
+- **ONNX** is a file format that lets you run a machine learning model independently of the library used to train it.
+- **CTC (Connectionist Temporal Classification)** trains a recognizer on paired column images and transcriptions without requiring the position of each character.
+
+[日本語](#日本語) · [Back to English](#english)
