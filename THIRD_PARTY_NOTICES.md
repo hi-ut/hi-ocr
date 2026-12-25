@@ -4,6 +4,12 @@ HI-OCR が利用する、または組み合わせて使える第三者のソフ�
 
 HI-OCR の自作コードは [Apache License 2.0](LICENSE) で提供する。ここに挙げるソフトウェア、モデルの重み、語彙、学習データは、いずれも HI-OCR の配布物に含まない。使う人がそれぞれの配布元から入手し、その条件に従う。
 
+## 別途公開している HI-OCR B265 β版
+
+[HI-OCR B265](https://huggingface.co/ybeach/hi-ocr-b265) は専用の推論スクリプトで使用する。このリポジトリには同梱していない。B265 は Sumi-OCR の重み・語彙を使用しない。
+
+B265 のモデル本体は CC BY-SA 4.0、独自コードは Apache-2.0、独自の文書・評価結果は CC BY 4.0 で提供する。第三者資料には各出典の条件が適用される。再配布時は [ファイル別の条件と表示例](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/RIGHTS.md) と [出典・加工記録](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/SOURCES.md) を参照。
+
 ## 外部の OCR とモデル
 
 | 名称 | 作成者 | 利用条件 | HI-OCR での使い方 |

@@ -6,6 +6,10 @@
 
 [公開データセット](https://huggingface.co/datasets/ybeach/hi-ocr-dataset) を使う場合は、準備を済ませてから [Hugging Face のデータセットを使う](#hugging-face-のデータセットを使う) に進む。自分でデータを作る場合は手順1から読む。
 
+## 公開モデル B265 との関係
+
+この手順では比較用の小型モデルを学習する。日本中世史料の校訂に [B265 β版](https://huggingface.co/ybeach/hi-ocr-b265) を使う場合は、学習を行わず、モデルカードの手順で専用スクリプトと重みを入手できる。B265 の学習資料と加工内容は [出典一覧](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/SOURCES.md) を参照。
+
 ## 準備
 
 HI-OCR のソースのディレクトリで、学習用のライブラリを含めてインストールする。

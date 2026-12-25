@@ -2,9 +2,26 @@
 
 HI-OCR は、手書きの日本史史料（古文書・古記録など）の画像から、縦書きの文字列を読み取るコマンドラインツールである。1ページの画像を行ごとに認識し、結果を JSON に書き出す。複数の OCR の読みを並べて比べ、本文とは別に校訂候補を示すこともできる。東京大学史料編纂所が開発している。
 
-現在の版は 1.0.0rc2（公開準備版）で、仕様は変わることがある。
+このリポジトリの `hi-ocr` コマンドの版は 1.0.0rc2（公開準備版）で、仕様は変わることがある。
 
-## できること・できないこと
+## 日本中世史料の翻刻支援 / HI-OCR B265 Beta
+
+**[HI-OCR B265 β版を使う（Hugging Face）](https://huggingface.co/ybeach/hi-ocr-b265)**　日本中世の古文書・古記録を翻刻するには、縦書きの行を切り出し、B265 の読みを原画像と照合しながら校訂する方法を推奨する。B265 は独自の重みと語彙を使い、Sumi-OCR に依存しない。
+
+B265 は配布先の `hiocr265.py` で CPU 上で動く。下記の `hi-ocr read` は ONNX 用であり、B265 の重みや語彙は読み込めない。B265 を使う場合は、[日英のモデルカード](https://huggingface.co/ybeach/hi-ocr-b265) に従って別の仮想環境にダウンロードし、配布先のディレクトリで次のように実行する。
+
+For medieval Japanese manuscripts, use [HI-OCR B265 Beta](https://huggingface.co/ybeach/hi-ocr-b265) in a separate environment. Follow the model card to install it, then run the commands below in the downloaded directory. B265 runs on CPU with its own weights and vocabulary, independently of Sumi-OCR. Its files are incompatible with the ONNX-based `hi-ocr read` command in this repository.
+
+| 入力 / Input | 実行例 / Command |
+|---|---|
+| 切り出した縦書きの行を右から左へ（推奨） / Cropped columns, right to left (recommended) | `python hiocr265.py line right.png left.png` |
+| ページ全体（実験機能） / Full page (experimental) | `python hiocr265.py page --json page.jpg` |
+
+[東寺百合文書での評価](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/REPORT265.md)では、文字誤り率（CER）は6点64行の手動指定で **16.79%**、同じ6点のページ全体で **27.10%**、全14点のページ全体で **32.91%** だった。自動検出では行が丸ごと抜けることがある。未知の史料での精度は異なり得る。
+
+On six previously evaluated Tōji documents, character error rate was **16.79%** for 64 manually selected columns and **27.10%** for the same six full pages. Across all 14 full pages it was **32.91%**. Automatic detection can miss entire columns. Check the results against the originals, especially on unseen manuscripts.
+
+## このリポジトリの CLI でできること・できないこと
 
 | 内容 | 対応 |
 |---|---|
@@ -63,7 +80,7 @@ Python 3.11 以上が必要である（動作確認は 3.13）。GPU は要ら�
 
 ### 2. 認識モデルを用意する
 
-必要なのは、同じ学習で作られた次の2ファイルである。
+`hi-ocr read` に必要なのは、同じ学習で作られた次の2ファイルである。
 
 - `model.onnx`: 認識モデル（ONNX 形式）
 - `vocab.json`: モデルの出力番号と文字との対応表
@@ -205,12 +222,20 @@ with open("layout.json", "w", encoding="utf8") as f:
 
 ## 現在の制約
 
-- [独自モデルの初回実験](https://huggingface.co/ybeach/hi-ocr-cnn-ctc) は失敗を検証するための公開である。実用の翻刻には使用できない。132ページの共通行枠での文字誤り率は独自モデル100%、本番の HI-OCR v1.0 E10 認識器16.22%だった。本番モデルの重みは含まない。
+- [初回の CNN-CTC 実験（B265 とは別のモデル）](https://huggingface.co/ybeach/hi-ocr-cnn-ctc) は失敗を検証するための公開である。実用の翻刻には使用できない。132ページの共通行枠での文字誤り率は初回の CNN-CTC モデル100%、本番の HI-OCR v1.0 E10 認識器16.22%だった。本番モデルの重みは含まない。
 - 公開データセットには独立した評価用の分割がない。全文の認識精度を測るには、学習に使っていない史料画像と対応する翻刻を別途用意する。
 
 ## ライセンス
 
-自作のコードは [Apache License 2.0](LICENSE) で提供する。画像、翻刻、第三者のモデルや語彙には、それぞれの利用条件が適用される。詳しくは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照。
+このリポジトリの自作コードは [Apache License 2.0](LICENSE) で提供する。画像、翻刻、第三者のモデルや語彙には、それぞれの利用条件が適用される。詳しくは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照。
+
+[B265 の利用条件 / B265 licensing](https://huggingface.co/ybeach/hi-ocr-b265/blob/main/RIGHTS.md)
+
+| B265 の配布物 / B265 files | ライセンス / License |
+|---|---|
+| 重み・語彙・認識設定・モデル統計 / Weights, vocabulary, recognition settings and model statistics | CC BY-SA 4.0 |
+| 独自コード / Original code | Apache-2.0 |
+| 独自の文書・評価結果 / Original documentation and evaluation results | CC BY 4.0 |
 
 ## 用語
 
