@@ -1,14 +1,16 @@
-"""Portable single-page inference with explicit local inputs."""
+"""Single-page and streaming batch inference."""
 
 import argparse
+import sys
 import hashlib
 import json
-import re
 from pathlib import Path
 import cv2
 import numpy as np
 from . import __version__
-from .reader import Reader
+from .reader import Reader, prepare_line
+from .inference import Sessions, cuda_index
+from .pipeline import run_batch
 from .router import route
 from .policy import choose, features, lookup
 
@@ -31,54 +33,26 @@ def prepare(raw):
     return buf.tobytes(), scale
 
 
-def honkoku(folder, image, boxes):
-    import torch
-    import transformers as tr
-    from PIL import Image
-    import io
-
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    options = dict(local_files_only=True, trust_remote_code=True)
-    tok = tr.AutoTokenizer.from_pretrained(folder, local_files_only=True)
-    proc = tr.AutoImageProcessor.from_pretrained(folder, **options)
-    model = tr.AutoModel.from_pretrained(folder, **options).eval().to(device)
-    results = []
-    with torch.inference_mode(), Image.open(io.BytesIO(image)) as pil:
-        for i in range(0, len(boxes), 16):
-            batch = [pil.crop(box).convert("RGB") for box in boxes[i : i + 16]]
-            ids = model.generate(
-                proc(batch, return_tensors="pt").pixel_values.to(device)
-            )
-            results.extend(
-                re.sub(
-                    "<[^>]+>",
-                    "",
-                    tok.decode(seq, skip_special_tokens=False).replace("<UNK>", "□"),
-                ).strip()
-                for seq in ids.cpu()
-            )
-    return results
-
-
 def page(
-    raw, layout, reader, scale=1.0, *, sumi=None, htexts=None, context=None, params=None
+    raw,
+    layout,
+    reader,
+    scale=1.0,
+    *,
+    sumi=None,
+    htexts=None,
+    context=None,
+    params=None,
+    sessions=None,
 ):
     im = cv2.imdecode(np.frombuffer(raw, np.uint8), 0)
     if im is None or not 0 < scale <= 1:
         raise ValueError("invalid image or scale")
     rows = [row for block in layout for row in block]
     meta = dict(context or {})
-    if htexts is not None and (
-        len(htexts) != len(rows) or not all(isinstance(x, str) for x in htexts)
-    ):
-        raise ValueError("honkoku line mismatch")
-    if params is not None and htexts is None:
-        raise ValueError("routing requires honkoku")
-    pred = route("".join(htexts), params) if params is not None else {}
-    if pred and not meta.get("genre") and pred["genre"][2] != "expanded":
-        meta.update(genre=pred["genre"][2], genre_source="text")
-    lines = []
     for i, row in enumerate(rows):
+        if not isinstance(row, (list, tuple)) or len(row) < 5:
+            raise ValueError(f"invalid NDL line {i}")
         left, t, r, b = row[:4]
         if (
             not all(type(x) is int for x in (left, t, r, b))
@@ -86,11 +60,52 @@ def page(
             or not isinstance(row[4], str)
         ):
             raise ValueError(f"invalid NDL line {i}")
+
+    def validate(texts):
+        if (
+            not isinstance(texts, list)
+            or len(texts) != len(rows)
+            or not all(isinstance(x, str) for x in texts)
+        ):
+            raise ValueError("honkoku line mismatch")
+
+    if htexts is not None:
+        validate(htexts)
+    elif params is not None and not (sessions and sessions.honkoku):
+        raise ValueError("routing requires honkoku")
+
+    def recognize(row):
+        left, t, r, b = row[:4]
         crop = im[t:b, left:r]
         f = features(crop)
+        if isinstance(reader, Reader) and isinstance(sumi, Reader):
+            x = prepare_line(crop)
+            return f, {"dev": reader.prepared(x), "sumi": sumi.prepared(x)}
         c = {"dev": reader(crop)}
         if sumi is not None:
             c["sumi"] = sumi(crop)
+        return f, c
+
+    future = None
+    if sessions and sessions.honkoku and rows:
+        boxes = [row[:4] for row in rows]
+        if sessions.generator:
+            future = sessions.generator.submit(sessions.honkoku, raw, boxes)
+        else:
+            htexts = sessions.honkoku(raw, boxes)
+    pool = sessions.pool if sessions else None
+    readings = list(pool.map(recognize, rows) if pool else map(recognize, rows))
+    if future:
+        htexts = future.result()
+    if not rows and sessions and sessions.honkoku:
+        htexts = []
+    if sessions and sessions.honkoku:
+        validate(htexts)
+    pred = route("".join(htexts), params) if params is not None else {}
+    if pred and not meta.get("genre") and pred["genre"][2] != "expanded":
+        meta.update(genre=pred["genre"][2], genre_source="text")
+    lines = []
+    for i, (row, (f, c)) in enumerate(zip(rows, readings)):
         if htexts is not None:
             c["honkoku"] = htexts[i]
         c["ndl"] = row[4]
@@ -130,16 +145,32 @@ def main():
     for key in ("jpeg", "layout", "model", "vocab", "output"):
         run.add_argument(key, type=Path)
     run.add_argument("--scale", type=float, default=1.0)
-    run.add_argument("--sumi", type=Path)
-    group = run.add_mutually_exclusive_group()
-    group.add_argument("--honkoku-lines", type=Path)
-    group.add_argument(
-        "--trusted-honkoku-dir",
-        type=Path,
-        help="Executes custom Python code from this local model directory",
-    )
-    run.add_argument("--params", type=Path)
-    run.add_argument("--catalog", type=Path)
+    batch = sub.add_parser("batch", help="read a JSONL manifest with shared models")
+    for key in ("manifest", "model", "vocab", "output"):
+        batch.add_argument(key, type=Path)
+    batch.add_argument("--resume", action="store_true")
+    for cmd in (run, batch):
+        cmd.add_argument("--sumi", type=Path)
+        cmd.add_argument("--params", type=Path)
+        cmd.add_argument("--catalog", type=Path)
+        cmd.add_argument("--device", default="auto", help="auto, cpu, cuda or cuda:N")
+        cmd.add_argument(
+            "--batch-size", type=int, default=16, help="honkoku lines per generation"
+        )
+        cmd.add_argument(
+            "--workers",
+            type=int,
+            default=4 if cmd is batch else 1,
+            help="CPU line workers",
+        )
+        group = cmd.add_mutually_exclusive_group()
+        group.add_argument(
+            "--trusted-honkoku-dir",
+            type=Path,
+            help="Executes custom Python code from this local model directory",
+        )
+        if cmd is run:
+            group.add_argument("--honkoku-lines", type=Path)
     run.add_argument("--key")
     args = parser.parse_args()
     if args.mode == "prepare":
@@ -148,27 +179,54 @@ def main():
             f.write(data)
         print(scale)
         return
-    raw = args.jpeg.read_bytes()
-    layout = read(args.layout)
-    h = read(args.honkoku_lines) if args.honkoku_lines else None
-    if args.trusted_honkoku_dir:
-        folder = args.trusted_honkoku_dir.resolve(strict=True)
-        if not folder.is_dir():
-            parser.error("local directory required")
-        h = honkoku(folder, raw, [row[:4] for block in layout for row in block])
-    if args.catalog and not args.key:
+    try:
+        cuda_index(args.device)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.workers < 1 or args.batch_size < 1:
+        parser.error("workers and batch size must be positive")
+    if args.mode == "read" and args.catalog and not args.key:
         parser.error("--catalog requires --key")
-    meta = lookup(read(args.catalog), args.key) if args.catalog else {}
-    result = page(
-        raw,
-        layout,
-        Reader(args.model, args.vocab),
-        args.scale,
-        sumi=Reader(args.sumi, args.vocab) if args.sumi else None,
-        htexts=h,
-        context=meta,
-        params=read(args.params) if args.params else None,
-    )
+    with Sessions(args) as sessions:
+        catalog = read(args.catalog) if args.catalog else None
+        params = read(args.params) if args.params else None
+
+        def recognize(raw, layout, scale, htexts, key):
+            if catalog is not None and not key:
+                raise ValueError("catalog requires key")
+            return page(
+                raw,
+                layout,
+                sessions.reader,
+                scale,
+                sumi=sessions.sumi,
+                htexts=htexts,
+                context=lookup(catalog, key) if catalog is not None else {},
+                params=params,
+                sessions=sessions,
+            )
+
+        if args.mode == "batch":
+            print(
+                json.dumps(
+                    {
+                        "onnx_providers": sessions.reader.net.get_providers(),
+                        "honkoku_device": sessions.honkoku.device
+                        if sessions.honkoku
+                        else None,
+                    }
+                ),
+                file=sys.stderr,
+            )
+            run_batch(args, recognize)
+            return
+        result = recognize(
+            args.jpeg.read_bytes(),
+            read(args.layout),
+            args.scale,
+            read(args.honkoku_lines) if args.honkoku_lines else None,
+            args.key,
+        )
     with args.output.open("x", encoding="utf8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
 

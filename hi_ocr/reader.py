@@ -1,3 +1,4 @@
+import re
 import cv2
 import json
 import numpy as np
@@ -13,12 +14,30 @@ def prepare_line(x):
     return a
 
 
+def cuda_index(device):
+    if device == "cpu":
+        return None
+    if device in ("auto", "cuda"):
+        return 0
+    if re.fullmatch(r"cuda:[0-9]+", device):
+        return int(device.split(":")[1])
+    raise ValueError("expected auto, cpu, cuda or cuda:N")
+
+
 class Reader:
-    def __init__(self, path, vocab):
+    def __init__(self, path, vocab, device="cpu"):
+        index = cuda_index(device)
         o = rt.SessionOptions()
         o.intra_op_num_threads = 1
         o.inter_op_num_threads = 1
-        self.net = rt.InferenceSession(str(path), o, providers=["CPUExecutionProvider"])
+        providers = ["CPUExecutionProvider"]
+        if (
+            index is not None
+            and "CUDAExecutionProvider" in rt.get_available_providers()
+        ):
+            providers.insert(0, ("CUDAExecutionProvider", {"device_id": index}))
+        self.net = rt.InferenceSession(str(path), o, providers=providers)
+        self.cuda = "CUDAExecutionProvider" in self.net.get_providers()
         with open(vocab, encoding="utf8") as f:
             self.v = json.load(f)
 
@@ -26,6 +45,9 @@ class Reader:
         if x is None or not x.size:
             raise ValueError("empty crop")
         a = prepare_line(x)
+        return self.prepared(a)
+
+    def prepared(self, a):
         ids, lengths = self.net.run(
             ["ids", "lengths"],
             dict(images=a[None, None], widths=np.array([a.shape[1]], "int64")),

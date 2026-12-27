@@ -10,3 +10,6 @@ hi_ocr/*
 !hi_ocr/training.py
 
 !LICENSE
+
+!hi_ocr/inference.py
+!hi_ocr/pipeline.py

@@ -21,3 +21,7 @@
 !/DATASETS.md
 
 !/LICENSE
+
+!/hi_ocr/inference.py
+!/hi_ocr/pipeline.py
+!/tests/test_batch.py

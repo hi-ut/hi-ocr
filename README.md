@@ -27,6 +27,7 @@ B265 は配布先の `hiocr265.py` で CPU 上で動く。下記の `hi-ocr read
 |---|---|
 | 切り出された縦書きの行を文字に起こす | できる。認識モデルは別途用意する |
 | 複数の OCR の読みを比べ、校訂候補を選ぶ | できる |
+| 複数ページの認識でモデルを再利用する | `hi-ocr batch` を使う。CPU のみ、または CUDA 対応 GPU 1 基で実行できる |
 | 自分のデータで小型の認識モデルを学習・評価する | できる。[DATASETS.md](DATASETS.md) を参照 |
 | ページ画像から行の位置と読む順番を見つける | できない。NDL古典籍OCR など外部のツールを使う |
 
@@ -127,6 +128,42 @@ with open("layout.json", "w", encoding="utf8") as f:
 
 `--scale` を省くと、画像を縮小していた場合に、結果の座標が原画像とずれる。出力先のファイルがすでにあるときは、上書きせずエラーで終わる。
 
+### 複数ページをまとめて読み取る
+
+`hi-ocr batch` は認識モデルを一度だけ読み込み、次のページの読み込みと前のページの保存を認識処理と並行して行う。比較用の ONNX モデルを指定すると、行画像の前処理を共通化する。外部のレイアウト認識は先に済ませておく。
+
+1. 各ページに対して上記の手順 1〜3 を実行する。
+2. UTF-8 の `pages.jsonl` に、1 行につき 1 ページを記す。下記の `scale` は例であり、各ページで `prepare` が出力した値を使う。
+
+```jsonl
+{"id":"p001","jpeg":"pages/001.jpg","layout":"pages/001.json","scale":0.5}
+{"id":"p002","jpeg":"pages/002.jpg","layout":"pages/002.json","scale":1.0}
+```
+
+3. 以下を実行すると、単ページの `read` と同じ形式で `results/p001.json`、`results/p002.json` が得られる。
+
+```sh
+hi-ocr batch pages.jsonl model.onnx vocab.json results --device auto
+```
+
+画像や行区画の相対パスは `pages.jsonl` のあるディレクトリを基準とする。`id` は英数字と `_`、`-` のみで 1〜128 文字とし、大文字と小文字を区別せず一意にする。`scale` の既定値は 1.0。校訂用に各行に `honkoku_lines`（JSON ファイルのパス）や `key`（目録用のキー）も指定できる。`--catalog` 使用時は各ページに `key` が必要である。`honkoku_lines` と `--trusted-honkoku-dir` は併用できない。
+
+#### GPU 1 基での実行と再開
+
+- `--device auto`（既定）は各エンジンが利用できる CUDA デバイス 0 を選び、CUDA が使えなければ CPU を使う。`--device cpu` で CPU に限定できる。`--device cuda:0` は少なくとも一つのエンジンが GPU を利用できる場合に使う。複数の GPU がある場合も、指定した 1 基だけを使う。
+- 標準のインストールと付属の Dockerfile では ONNX を CPU で実行する。CUDA 対応の PyTorch と下記の信頼済み honkoku モデルを組み合わせると、GPU での honkoku 推論と CPU での行認識が並行して進む。ONNX 自体を GPU で実行するには、別途 CUDA 対応の ONNX Runtime が必要である。GPU を共用する推論は順に実行する。
+- `--workers 4` は一括処理時の CPU 行認識の既定値である（単ページでは 1）。`--batch-size 16` は honkoku が一度に処理する行数である。GPU メモリが不足する場合はこの値を下げ、新しい出力先で試す。
+- 完了済みの JSON は上書きしない。中断後は同じコマンドに `--resume` を加える。画像、行区画、モデル、語彙、校訂用データ、行バッチサイズ、保存済み JSON の照合に成功したページだけをスキップする。出力先はハードリンクに対応するファイルシステムを使い、照合用の `.checks/` も保管する。GPU 障害後は `--device cpu --resume` でも再開できる。実行環境によって認識結果が変わる可能性があるため、同じ条件で比較したい場合は出力先を分ける。
+
+CUDA と cuDNN が利用できる Linux 環境で ONNX モデルを GPU 1 基で試すには、CPU 版のパッケージが入っていない別の仮想環境を使う。互換性のある `onnxruntime-gpu` を選び、リポジトリ直下から次のように実行する。
+
+```sh
+python -m venv .venv-gpu
+source .venv-gpu/bin/activate
+python -m pip install "numpy>=1.26" "opencv-python-headless>=4.9" "onnxruntime-gpu>=1.18"
+python -m hi_ocr batch pages.jsonl model.onnx vocab.json results-gpu --device cuda:0
+```
+
 ### 結果の見方
 
 `result.json` の主な項目は次のとおりである。
@@ -155,7 +192,7 @@ with open("layout.json", "w", encoding="utf8") as f:
 
 ### 校訂候補に使う OCR を加える
 
-次のオプションはいずれも任意で、`hi-ocr read` に付ける。
+次のオプションは `hi-ocr read` で利用できる。`batch` では `--honkoku-lines` と `--key` を各ページの項目として指定する。
 
 | オプション | 用途 |
 |---|---|
@@ -219,6 +256,7 @@ with open("layout.json", "w", encoding="utf8") as f:
 
     docker build -t hi-ocr .
     docker run --rm hi-ocr --help
+    docker run --rm hi-ocr batch --help
 
 ### 公開データセットでの評価
 
@@ -275,6 +313,7 @@ In the [Tōji Hyakugō Monjo evaluation](https://huggingface.co/ybeach/hi-ocr-b2
 |---|---|
 | Transcribe cropped vertical columns | Yes, with a separately supplied recognition model |
 | Compare OCR readings and suggest corrections | Yes |
+| Reuse models across pages | Run `hi-ocr batch` on a CPU or a single CUDA GPU |
 | Train and evaluate a small recognition model on your own data | Yes. See [DATASETS.md](DATASETS.md) (in Japanese) |
 | Detect columns and determine their reading order on a page | Use an external tool such as NDL Koten OCR |
 
@@ -375,6 +414,42 @@ For layouts made by hand or with another tool, follow the [layout.json format](#
 
 If Step 1 resized the image, omitting `--scale` will misalign the output coordinates with the original image. If the output file already exists, the command stops with an error to prevent overwriting it.
 
+### Reading multiple pages
+
+`hi-ocr batch` loads each recognition model once. While it recognizes a page, it can read the next page and save the previous result. Both ONNX readers share column preprocessing. Run the external layout tool first.
+
+1. Complete steps 1–3 above for each page.
+2. Create a UTF-8 file named `pages.jsonl` with one record per page. Replace the example scales with the values printed by `prepare`.
+
+```jsonl
+{"id":"p001","jpeg":"pages/001.jpg","layout":"pages/001.json","scale":0.5}
+{"id":"p002","jpeg":"pages/002.jpg","layout":"pages/002.json","scale":1.0}
+```
+
+3. Run the following command. It writes `results/p001.json` and `results/p002.json` in the same format as `read`.
+
+```sh
+hi-ocr batch pages.jsonl model.onnx vocab.json results --device auto
+```
+
+Paths in each record are relative to the manifest directory. Use unique case-insensitive IDs of 1–128 ASCII letters, digits, underscores or hyphens. The default scale is 1.0. Optional fields include `honkoku_lines` (path to a JSON file) and `key` (required with `--catalog`). Use either `honkoku_lines` or `--trusted-honkoku-dir` for a batch.
+
+#### Using one GPU and resuming a run
+
+- `--device auto` (default) selects CUDA device 0 for each supported engine and CPU otherwise. Use `--device cpu` for CPU only. Explicit `--device cuda:0` requires at least one GPU engine. Use `cuda:N` to select a single visible GPU by index.
+- The standard install and supplied Dockerfile run ONNX on the CPU. With CUDA-enabled PyTorch and a trusted local honkoku model, GPU generation can overlap CPU recognition. ONNX execution on the GPU requires a separate CUDA-enabled ONNX Runtime installation. Readers sharing a GPU run sequentially.
+- `--workers` sets CPU column concurrency (4 for batch, 1 for read). `--batch-size` sets the number of honkoku columns per generation (16 by default). If GPU memory is limited, try a smaller value in a new output directory.
+- Existing results are never overwritten. After interruption, add `--resume` to verify page inputs, models, vocabulary, comparison data, generation batch size and output before skipping completed pages. Use a filesystem supporting hard links and keep the hidden `.checks/` directory with the results. After a GPU failure, you can restart with `--device cpu --resume`. Device changes may affect predictions. Use separate output directories for controlled comparisons.
+
+To run ONNX on a single GPU on Linux, use a separate environment with compatible CUDA, cuDNN and `onnxruntime-gpu` versions. Keep the CPU-only `onnxruntime` package out of this environment. From the repository root, run the following commands.
+
+```sh
+python -m venv .venv-gpu
+source .venv-gpu/bin/activate
+python -m pip install "numpy>=1.26" "opencv-python-headless>=4.9" "onnxruntime-gpu>=1.18"
+python -m hi_ocr batch pages.jsonl model.onnx vocab.json results-gpu --device cuda:0
+```
+
 ### Understanding the results
 
 The main fields in `result.json` are listed below.
@@ -403,7 +478,7 @@ The selection rules can introduce errors. Check `integrated` against the origina
 
 ### Adding OCR readings for comparison
 
-All of the following options are optional arguments to `hi-ocr read`.
+The following options apply to `hi-ocr read`. For `batch`, supply `honkoku_lines` and `key` per page.
 
 | Option | Purpose |
 |---|---|
@@ -467,6 +542,7 @@ The supplied Dockerfile builds an inference image. It excludes the dependencies 
 
     docker build -t hi-ocr .
     docker run --rm hi-ocr --help
+    docker run --rm hi-ocr batch --help
 
 ### Evaluation with the public dataset
 
