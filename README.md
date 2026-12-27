@@ -6,7 +6,11 @@
 
 HI-OCR は、手書きの日本史史料（古文書・古記録など）の画像から、縦書きの文字列を読み取るコマンドラインツールである。1ページの画像を行ごとに認識し、結果を JSON に書き出す。複数の OCR の読みを並べて比べ、本文とは別に校訂候補を示すこともできる。東京大学史料編纂所が開発している。
 
-このリポジトリの `hi-ocr` コマンドの版は 1.0.0rc2（公開準備版）で、仕様は変わることがある。
+**リリース候補 v1.0.0-rc.2**（Python パッケージ表記 `1.0.0rc2`）。正式版までに仕様が変わることがある。[変更履歴](CHANGELOG.md) · [ソフトウェアの引用情報](CITATION.cff)
+
+### 公開版と所内運用版の違い
+
+公開版は、外部で得た行区画と利用者が用意した ONNX モデルを使う。複数ページの一括認識、読みの比較、照合付きの再開に対応する。所内運用版 v1.1 に固有の追加学習済みモデル、古文書・古記録の全文データベースによる文脈補正、NDL の常駐処理、複数 GPU の運用制御は含まない。所内版や下記の B265 の評価値は、この CLI 単体の精度を示すものではない。
 
 ### 日本中世史料の翻刻支援（HI-OCR B265 β版）
 
@@ -292,7 +296,11 @@ python -m hi_ocr batch pages.jsonl model.onnx vocab.json results-gpu --device cu
 
 HI-OCR is a command-line tool developed by the Historiographical Institute, the University of Tokyo. It reads vertical handwriting in images of Japanese historical sources, including documents and diaries. It processes each column on a page and saves the results as JSON. It can also compare readings from several OCR engines and suggest corrections alongside the primary transcription.
 
-This repository provides version 1.0.0rc2 of the `hi-ocr` command. The interface may change before the final release.
+**Release candidate v1.0.0-rc.2** (Python version `1.0.0rc2`). The interface may change before the final release. [Changelog](CHANGELOG.md) · [Cite the software](CITATION.cff)
+
+### Scope of the public release
+
+The public CLI takes externally detected columns and a user-supplied ONNX model. It supports batch recognition, comparison of alternative readings and verified restart. The institute’s v1.1 deployment also uses a fine-tuned model, contextual correction from full-text databases, a persistent NDL service and multi-GPU scheduling. Those components are excluded here. Performance figures for that deployment and for B265 do not measure the standalone CLI.
 
 ### Transcribing medieval Japanese manuscripts with HI-OCR B265 Beta
 

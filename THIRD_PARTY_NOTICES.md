@@ -1,6 +1,6 @@
 # 第三者のソフトウェア・モデルの利用条件
 
-HI-OCR が利用する、または組み合わせて使える第三者のソフトウェアとモデルについて、確認した利用条件をまとめる。**公開前の草案**であり、確認が済んでいない項目を含む。
+HI-OCR v1.0.0-rc.2 のソース配布に関する表示（2026年12月28日確認）。このリリースにはソースコード、テスト、文書、ビルド手順を収録する。Docker イメージや実行環境は配布しない。
 
 HI-OCR の自作コードは [Apache License 2.0](LICENSE) で提供する。ここに挙げるソフトウェア、モデルの重み、語彙、学習データは、いずれも HI-OCR の配布物に含まない。使う人がそれぞれの配布元から入手し、その条件に従う。
 
@@ -22,27 +22,32 @@ B265 のモデル本体は CC BY-SA 4.0、独自コードは Apache-2.0、独自
 
 Sumi-OCR のソースコードの MIT ライセンスが、モデルの重みと語彙にも及ぶとは確認できていない。そのため、Sumi-OCR のモデルも、それに追加学習したモデルも配布物に含めていない。
 
+honkoku-ocr のライセンス欄は指定したリビジョンのモデルカードの表示に基づく。[画像処理](https://huggingface.co/yuta1984/honkoku-ocr/blob/b0bc83884980826b884a2cfde5ca4275b7d911db/image_processing_kuzushiji.py)と[推論](https://huggingface.co/yuta1984/honkoku-ocr/blob/b0bc83884980826b884a2cfde5ca4275b7d911db/modeling_kuzushiji.py)の Python ファイルには個別のライセンス表示を確認できなかった。HI-OCR はこれらを転載しない。`--trusted-honkoku-dir` は利用者が用意したディレクトリのコードを実行するため、内容を確認してから指定する。
+
 ## Python ライブラリ
 
-`pip` でインストールすると、次のライブラリが各配布元から導入される。
+以下は直接依存する配布物と、任意で利用する GPU 版の主な表示である。リンク先で対象バージョンの条件を確認できる。
 
-| ライブラリ | 使う場面 | ライセンス |
+| 配布物 | 用途 | 主なライセンス |
 |---|---|---|
-| NumPy | 常に必要 | BSD-3-Clause ほか |
-| opencv-python-headless | 常に必要 | Apache-2.0 |
-| ONNX Runtime | 常に必要 | MIT |
-| ONNX | テスト、学習 | Apache-2.0 |
-| Hugging Face Datasets | 学習 | Apache-2.0 |
-| Pillow | 学習、honkoku-ocr の実行 | 監査未了 |
-| PyTorch | 学習、honkoku-ocr の実行 | 監査未了 |
-| Transformers、Torchvision | honkoku-ocr の実行 | 監査未了 |
+| [setuptools](https://pypi.org/project/setuptools/) | ビルド | MIT |
+| [NumPy](https://github.com/numpy/numpy/blob/main/LICENSE.txt) | 配列処理 | BSD-3-Clause ほか。バンドルされた数値計算ライブラリには別途表示あり |
+| [opencv-python-headless](https://pypi.org/project/opencv-python-headless/) | 画像処理 | OpenCV 本体は Apache-2.0、[Python パッケージ作成用コード](https://github.com/opencv/opencv-python/blob/master/LICENSE.txt)は MIT。[第三者の表示](https://github.com/opencv/opencv-python/blob/master/LICENSE-3RD-PARTY.txt)も参照 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime/blob/main/LICENSE) / [GPU 版](https://pypi.org/project/onnxruntime-gpu/) | 推論 | MIT。CUDA、cuDNN 等には各配布元の条件が適用される |
+| [ONNX](https://github.com/onnx/onnx/blob/main/LICENSE) | テスト、学習 | Apache-2.0 |
+| [Hugging Face Datasets](https://github.com/huggingface/datasets/blob/main/LICENSE) | 学習 | Apache-2.0 |
+| [Pillow](https://github.com/python-pillow/Pillow/blob/main/LICENSE) | 学習、honkoku-ocr | MIT-CMU |
+| [PyTorch](https://github.com/pytorch/pytorch/blob/main/LICENSE) | 学習、honkoku-ocr | BSD-3-Clause ほか。同梱部品の条件は配布物ごとに異なる |
+| [Transformers](https://github.com/huggingface/transformers/blob/v4.46.3/LICENSE) | honkoku-ocr | Apache-2.0 |
+| [Torchvision](https://github.com/pytorch/vision/blob/main/LICENSE) | honkoku-ocr | BSD-3-Clause |
 
-ライセンス欄は、各パッケージの配布情報に書かれた内容である。
+## コンテナを作成する場合
 
-## 確認が済んでいないこと
+付属の Dockerfile は [Python 公式イメージ](https://hub.docker.com/_/python) の `python:3.13-slim` を参照する。[イメージ作成用コード](https://github.com/docker-library/python/blob/master/LICENSE) は MIT、[CPython](https://docs.python.org/3/license.html) には PSF License 等が適用される。Debian の各パッケージや Python の依存ライブラリにも固有の条件がある。イメージを再配布する際は実際のビルドに含まれるバージョン、著作権表示、ライセンス文書、ソース提供等の要否を確認する。
 
-- 「監査未了」としたライブラリ、honkoku-ocr に付属する Python コード、Docker のベースイメージ（`python:3.13-slim`）の詳しい調査。
-- ライブラリを同梱した形（Docker イメージなど）で配布する場合に必要な、各ビルドに含まれる第三者の著作権表示とライセンスの確認。
+## Scope of the release
+
+The Apache-2.0 license covers the original HI-OCR code. This source release excludes third-party packages, container images, datasets, model weights and vocabularies. The links above identify the upstream terms. The Sumi-OCR source license does not establish permission to redistribute its weights. The optional honkoku integration executes user-supplied code. Review that code and its terms before use.
 
 ## 学習データを使う人へ
 

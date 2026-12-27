@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite the software using this metadata. Cite datasets and models separately."
+type: software
+title: HI-OCR
+authors:
+  - name: "Historiographical Institute, The University of Tokyo"
+version: "1.0.0-rc.2"
+repository-code: "https://github.com/hi-ut/hi-ocr"
+url: "https://github.com/hi-ut/hi-ocr/releases/tag/v1.0.0-rc.2"
+license: Apache-2.0
+keywords:
+  - Japanese historical manuscripts
+  - optical character recognition
+  - kuzushiji
+  - digital humanities
